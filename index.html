@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#234b3a"><title>Mis listas</title>
+<style>
+:root{color-scheme:light;--bg:#f4f6f2;--card:#fff;--ink:#1c2921;--muted:#68756c;--line:#e1e8e1;--green:#234b3a;--red:#a43e3e}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px system-ui,-apple-system,Segoe UI,sans-serif}
+.wrap{max-width:680px;margin:auto;padding:22px 16px 36px}header{display:flex;align-items:center;justify-content:space-between;margin-bottom:20px}
+h1{font-size:27px;margin:0}h2{font-size:19px;margin:0 0 10px}.sub,.stats,.note{color:var(--muted);font-size:13px}
+button,input{font:inherit}button{border:0;border-radius:12px;padding:11px 14px;background:var(--green);color:white;font-weight:600}
+button.secondary{background:#edf1ed;color:var(--ink)}button.danger{background:transparent;color:var(--red);padding:7px 9px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px}
+.tabs{display:flex;gap:8px;overflow:auto;padding:2px 0 12px}.tab{white-space:nowrap;background:#e9eee9;color:#33443a}.tab.active{background:var(--green);color:#fff}
+form{display:flex;gap:8px;margin-bottom:14px}input{min-width:0;flex:1;border:1px solid var(--line);background:#fff;border-radius:12px;padding:12px;color:var(--ink)}
+.listhead{display:flex;align-items:center;justify-content:space-between;gap:10px}.track{height:7px;background:#e8eee8;border-radius:20px;overflow:hidden;margin:10px 0 16px}.fill{height:100%;background:#43845a;width:0}
+.items{display:flex;flex-direction:column}.item{display:flex;align-items:center;gap:11px;padding:12px 2px;border-bottom:1px solid var(--line)}
+.item:last-child{border:0}.item input[type=checkbox]{width:21px;height:21px;flex:none;accent-color:var(--green);padding:0}
+.itemname{flex:1;overflow-wrap:anywhere}.item.done .itemname{text-decoration:line-through;color:#89938b}
+.empty{text-align:center;color:var(--muted);padding:24px 8px}.actions{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:12px}.actions button{font-size:13px;padding:9px 11px}
+.note{line-height:1.5;margin:15px 2px}@media(min-width:560px){.wrap{padding-top:34px}.panel{padding:20px}}
+</style></head>
+<body><main class="wrap">
+<header><div><h1>Mis listas</h1><div class="sub">Compras y pendientes, sin complicaciones.</div></div></header>
+<section class="panel">
+<div class="tabs" id="tabs"></div>
+<form id="newListForm"><input id="newListName" placeholder="Nombre de una nueva lista" maxlength="40"><button class="secondary">Crear</button></form>
+<div class="listhead"><h2 id="listTitle">Supermercado</h2><span class="stats" id="counts"></span></div>
+<div class="track"><div class="fill" id="progress"></div></div>
+<form id="addForm"><input id="newItem" placeholder="Escribe un artículo..." maxlength="100"><button>Agregar</button></form>
+<div class="items" id="items"></div>
+<div class="actions"><button type="button" class="secondary" id="uncheckAll">Desmarcar todo</button><button type="button" class="danger" id="removeDone">Eliminar comprados</button></div>
+</section><p class="note">Tus listas se guardan en este teléfono. Puedes cerrar la aplicación y volver: tus artículos seguirán ahí.</p>
+</main>
+<script>
+const KEY='mis-listas-android-v1',starter={activeId:'l1',lists:[{id:'l1',name:'Supermercado',items:[]}]};
+let state;try{state=JSON.parse(localStorage.getItem(KEY))||starter}catch(e){state=starter}
+if(!state.lists||!state.lists.length)state=starter;
+const $=id=>document.getElementById(id);
+function save(){localStorage.setItem(KEY,JSON.stringify(state));render()}
+function current(){return state.lists.find(x=>x.id===state.activeId)||state.lists[0]}
+function render(){
+ const tabs=$('tabs');tabs.innerHTML='';
+ state.lists.forEach(l=>{const b=document.createElement('button');b.className='tab'+(l.id===current().id?' active':'');b.textContent=l.name;b.onclick=()=>{state.activeId=l.id;save()};tabs.append(b)});
+ const l=current(),done=l.items.filter(x=>x.done).length,total=l.items.length;
+ $('listTitle').textContent=l.name;$('counts').textContent=`${done} de ${total} comprados`;$('progress').style.width=(total?done/total*100:0)+'%';
+ const area=$('items');area.innerHTML='';
+ if(!total){const p=document.createElement('div');p.className='empty';p.textContent='Esta lista está vacía. Agrega tu primer artículo.';area.append(p)}
+ l.items.forEach(it=>{const row=document.createElement('div');row.className='item'+(it.done?' done':'');
+ const cb=document.createElement('input');cb.type='checkbox';cb.checked=it.done;cb.onchange=()=>{it.done=cb.checked;save()};
+ const name=document.createElement('span');name.className='itemname';name.textContent=it.name;
+ const del=document.createElement('button');del.className='danger';del.textContent='Quitar';del.onclick=()=>{l.items=l.items.filter(x=>x.id!==it.id);save()};
+ row.append(cb,name,del);area.append(row)});
+ $('uncheckAll').disabled=!done;$('removeDone').disabled=!done;
+}
+$('addForm').onsubmit=e=>{e.preventDefault();let v=$('newItem').value.trim();if(!v)return;current().items.push({id:String(Date.now()+Math.random()),name:v,done:false});$('newItem').value='';save();$('newItem').focus()};
+$('newListForm').onsubmit=e=>{e.preventDefault();let v=$('newListName').value.trim();if(!v)return;let id=String(Date.now());state.lists.push({id,name:v,items:[]});state.activeId=id;$('newListName').value='';save()};
+$('uncheckAll').onclick=()=>{current().items.forEach(x=>x.done=false);save()};
+$('removeDone').onclick=()=>{current().items=current().items.filter(x=>!x.done);save()};
+render();
+</script></body></html>
